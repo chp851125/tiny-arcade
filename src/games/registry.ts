@@ -21,7 +21,7 @@ function game(
 /** 所有遊戲的資料；新增遊戲 = 在這裡加一筆，並在 loaders 接上 */
 export const games: readonly GameMeta[] = [
   // 益智（藍綠）
-  game('jellyten', '果凍十消', 'puzzle', 2, '滑鼠拖曳框選，總和為 10 即可消除', 156, 'soon'),
+  game('jellyten', '果凍十消', 'puzzle', 2, '滑鼠拖曳框選，總和為 10 即可消除', 156),
   game('tictactoe', '井字棋', 'puzzle', 1, '滑鼠點擊，Esc 暫停', 210),
   game('guess-number', '猜數字 1A2B', 'puzzle', 2, '鍵盤輸入數字，Esc 暫停', 204),
   game('memory-match', '記憶翻牌', 'puzzle', 2, '滑鼠點擊，Esc 暫停', 198),
@@ -57,6 +57,7 @@ export function getGameMeta(id: string): GameMeta | undefined {
 
 /** 各遊戲的動態載入；每款遊戲會分開打包 */
 const loaders: Record<string, () => Promise<GameModule>> = {
+  jellyten: () => import('./jellyten/index.ts'),
   tictactoe: () => import('./tictactoe/index.ts'),
   'guess-number': () => import('./guess-number/index.ts'),
   'memory-match': () => import('./memory-match/index.ts'),
