@@ -128,7 +128,7 @@ export function mount(container: HTMLElement, ctx: GameContext): void {
   const toolInfo: [HTMLButtonElement, string][] = [
     [hintButton, '標出一組能消的範圍'],
     [removeButton, '移除任一顆果凍'],
-    [shuffleButton, '重新分配剩下的數字'],
+    [shuffleButton, '打亂剩下的數字'],
   ]
   toolInfo.forEach(([button, info]) => {
     const tool = el('div', 'jt__tool')
@@ -245,7 +245,7 @@ export function mount(container: HTMLElement, ctx: GameContext): void {
   const start = (next: ModeConfig): void => {
     closeDialog()
     mode = next
-    board = generate(rng).board
+    board = generate(rng)
     score = 0
     elapsed = 0
     lastTick = 0

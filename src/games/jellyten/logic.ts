@@ -15,12 +15,6 @@ export interface Rect {
   r2: number
 }
 
-export interface Generated {
-  board: Board
-  /** 產生時使用的分組（每組總和 10），驗證用 */
-  groups: Rect[]
-}
-
 export const indexOf = (c: number, r: number): number => r * COLS + c
 
 /** 由兩個角落格建立矩形 */
@@ -55,118 +49,33 @@ export function remaining(board: Board): number {
 
 // --- 盤面產生 ---
 
-/** 面積 2~5 的長方形形狀與權重（小的多一點，開局比較好找） */
-const SHAPES: readonly { w: number; h: number; weight: number }[] = [
-  { w: 2, h: 1, weight: 4 },
-  { w: 1, h: 2, weight: 4 },
-  { w: 3, h: 1, weight: 2.5 },
-  { w: 1, h: 3, weight: 2.5 },
-  { w: 2, h: 2, weight: 2.5 },
-  { w: 4, h: 1, weight: 0.8 },
-  { w: 1, h: 4, weight: 0.8 },
-  { w: 5, h: 1, weight: 0.5 },
-  { w: 1, h: 5, weight: 0.5 },
-]
-
-/** 依權重決定嘗試順序 */
-function weightedOrder<T extends { weight: number }>(items: readonly T[], rng: Random): T[] {
-  return items
-    .map((item) => ({ item, key: Math.pow(rng.next(), 1 / item.weight) }))
-    .sort((a, b) => b.key - a.key)
-    .map((entry) => entry.item)
-}
-
-/** 把整個盤面切成長方形（不留空格）；用回溯法，超過步數就回傳 null 讓外層重來 */
-function tile(rng: Random): Rect[] | null {
-  const used = new Array<boolean>(COLS * ROWS).fill(false)
-  const rects: Rect[] = []
-  let budget = 5000
-
-  const fits = (c: number, r: number, w: number, h: number): boolean => {
-    if (c + w > COLS || r + h > ROWS) return false
-    for (let y = r; y < r + h; y++) {
-      for (let x = c; x < c + w; x++) if (used[indexOf(x, y)]) return false
-    }
-    return true
-  }
-  const mark = (rect: Rect, value: boolean): void => {
-    for (let r = rect.r1; r <= rect.r2; r++) {
-      for (let c = rect.c1; c <= rect.c2; c++) used[indexOf(c, r)] = value
-    }
-  }
-  const fill = (from: number): boolean => {
-    let i = from
-    while (i < used.length && used[i]) i++
-    if (i === used.length) return true
-    if (--budget < 0) return false
-    const c = i % COLS
-    const r = Math.floor(i / COLS)
-    for (const shape of weightedOrder(SHAPES, rng)) {
-      if (!fits(c, r, shape.w, shape.h)) continue
-      const rect = { c1: c, r1: r, c2: c + shape.w - 1, r2: r + shape.h - 1 }
-      mark(rect, true)
-      rects.push(rect)
-      if (fill(i + 1)) return true
-      rects.pop()
-      mark(rect, false)
-      if (budget < 0) return false
-    }
-    return false
-  }
-
-  return fill(0) ? rects : null
-}
-
-/** 把 10 拆成 parts 個 1~9 的所有組合（不分順序） */
-function combosOf(parts: number): number[][] {
-  const result: number[][] = []
-  const walk = (left: number, count: number, min: number, acc: number[]): void => {
-    if (count === 0) {
-      if (left === 0) result.push([...acc])
-      return
-    }
-    for (let v = min; v <= 9 && v * count <= left; v++) {
-      acc.push(v)
-      walk(left - v, count - 1, v, acc)
-      acc.pop()
-    }
-  }
-  walk(TARGET, parts, 1, [])
-  return result
-}
-
-/** 回傳一個分配數字的函式：用過越多次的組合越不容易再被選到 */
-function createNumberPicker(rng: Random): (count: number) => number[] {
-  const used = new Map<string, number>()
-  return (count) => {
-    const options = combosOf(count).map((values) => ({
-      values,
-      weight: 1 / (1 + (used.get(values.join()) ?? 0)) ** 2,
-    }))
-    let roll = rng.next() * options.reduce((sum, o) => sum + o.weight, 0)
-    const chosen = options.find((o) => (roll -= o.weight) <= 0) ?? options[options.length - 1]
-    if (!chosen) throw new Error(`無法把 ${TARGET} 拆成 ${count} 份`)
-    used.set(chosen.values.join(), (used.get(chosen.values.join()) ?? 0) + 1)
-    return rng.shuffle(chosen.values)
+/** 隨機挑幾個數字加減 1，讓總和變成 10 的倍數（至少要有 2 個數字） */
+function roundTotal(values: number[], rng: Random): void {
+  let total = values.reduce((a, b) => a + b, 0)
+  // 往最近的 10 的倍數調整，但不能超出這些數字湊得到的範圍
+  let goal = Math.round(total / TARGET) * TARGET
+  if (goal < values.length) goal += TARGET
+  if (goal > values.length * 9) goal -= TARGET
+  while (total !== goal) {
+    const step = goal > total ? 1 : -1
+    const i = rng.int(0, values.length - 1)
+    const next = (values[i] as number) + step
+    if (next < 1 || next > 9) continue
+    values[i] = next
+    total += step
   }
 }
 
-/** 產生一盤保證可以全部消除的盤面 */
-export function generate(rng: Random): Generated {
-  let groups: Rect[] | null = null
-  while (!groups) groups = tile(rng)
-  const board: Board = new Array<number>(COLS * ROWS).fill(0)
-  const pick = createNumberPicker(rng)
-  for (const rect of groups) {
-    const cells: number[] = []
-    for (let r = rect.r1; r <= rect.r2; r++) {
-      for (let c = rect.c1; c <= rect.c2; c++) cells.push(indexOf(c, r))
-    }
-    pick(cells.length).forEach((value, k) => {
-      board[cells[k] as number] = value
-    })
+/**
+ * 每格填入隨機的 1~9，總和調成 10 的倍數，且開局一定有可消除的組合。
+ * 不保證能全部消完：消除順序會影響最後剩多少。
+ */
+export function generate(rng: Random): Board {
+  for (;;) {
+    const board = Array.from({ length: COLS * ROWS }, () => rng.int(1, 9))
+    roundTotal(board, rng)
+    if (hasValidMove(board)) return board
   }
-  return { board, groups }
 }
 
 // --- 搜尋 ---
@@ -221,59 +130,53 @@ export function hasValidMove(board: Board): boolean {
 
 // --- 洗牌 ---
 
+/** 隨機打亂幾次都湊不出可消除組合時，才改用保底作法 */
+const SHUFFLE_TRIES = 200
+
 /**
- * 重新分配剩餘果凍的數字（位置不變），結果保證可以依某個順序全部消除。
- * 作法：在盤面副本上反覆圈出一個矩形（內含 2 顆以上剩餘果凍）當成一組並移除，
- * 每組分配總和為 10 的數字。只要剩 2 顆以上就一定圈得到，且不讓最後落單 1 顆。
+ * 打亂剩餘果凍的數字（位置不變）。結果的總和是 10 的倍數，且一定有可消除的組合。
  * 剩不到 2 顆時無解，原樣回傳。
  */
 export function reshuffle(board: Board, rng: Random): Board {
-  if (remaining(board) < 2) return [...board]
-  const work = [...board]
-  const result = new Array<number>(board.length).fill(0)
-  const pick = createNumberPicker(rng)
-  for (let left = remaining(work); left > 0; left = remaining(work)) {
-    const cells = pickGroup(work, left, rng)
-    pick(cells.length).forEach((value, k) => {
+  const cells = board.flatMap((v, i) => (v ? [i] : []))
+  if (cells.length < 2) return [...board]
+  // 用過「去除」之後總和可能不是 10 的倍數，先微調
+  const values = cells.map((i) => board[i] as number)
+  roundTotal(values, rng)
+  const result = [...board]
+  const place = (order: readonly number[]): void => {
+    order.forEach((value, k) => {
       result[cells[k] as number] = value
     })
-    cells.forEach((i) => (work[i] = 0))
   }
+  for (let attempt = 0; attempt < SHUFFLE_TRIES; attempt++) {
+    place(rng.shuffle(values))
+    if (hasValidMove(result)) return result
+  }
+  // 保底：指定一組一定能消的果凍湊成 10，其餘維持總和為 10 的倍數
+  const group = smallestGroup(board, cells, rng)
+  const first = rng.int(1, group.length === 2 ? 9 : 8)
+  const fixed = group.length === 2 ? [first, TARGET - first] : [first, 1, TARGET - first - 1]
+  const others = cells.filter((i) => !group.includes(i))
+  const rest = others.map(() => rng.int(1, 9))
+  if (rest.length > 0) roundTotal(rest, rng)
+  group.forEach((i, k) => (result[i] = fixed[k] as number))
+  others.forEach((i, k) => (result[i] = rest[k] as number))
   return result
 }
 
-/** 挑一組可以被單一矩形框住的剩餘果凍；優先 2~5 顆、範圍小者 */
-function pickGroup(work: Board, left: number, rng: Random): number[] {
-  const count = prefixSum(work.map((v) => (v ? 1 : 0)))
-  const sizes = [...rng.shuffle([2, 2, 3, 3, 4, 5]), 2, 3, 4, 5, 6, 7, 8, 9]
-  const anchors = rng.shuffle(work.flatMap((v, i) => (v ? [i] : [])))
-  for (const anchor of anchors) {
-    const ac = anchor % COLS
-    const ar = Math.floor(anchor / COLS)
-    for (const size of sizes) {
-      // 剩 1 顆時湊不出 10
-      if (size > left || left - size === 1) continue
-      let best: Rect[] = []
-      let bestArea = Infinity
-      for (let r1 = 0; r1 <= ar; r1++) {
-        for (let r2 = ar; r2 < ROWS; r2++) {
-          for (let c1 = 0; c1 <= ac; c1++) {
-            for (let c2 = ac; c2 < COLS; c2++) {
-              const rect = { c1, r1, c2, r2 }
-              if (count(rect) !== size) continue
-              const area = (c2 - c1 + 1) * (r2 - r1 + 1)
-              if (area < bestArea) {
-                bestArea = area
-                best = [rect]
-              } else if (area === bestArea) {
-                best.push(rect)
-              }
-            }
-          }
-        }
-      }
-      if (best.length > 0) return cellsIn(work, rng.pick(best))
+/**
+ * 找一組可以單獨框住的果凍：通常是 2 顆。
+ * 只剩 3 顆時整組一起框，避免剩下的 1 顆湊不成 10 的倍數。
+ */
+function smallestGroup(board: Board, cells: number[], rng: Random): number[] {
+  if (cells.length === 3) return cells
+  for (const a of rng.shuffle(cells)) {
+    for (const b of cells) {
+      if (a === b) continue
+      const rect = rectFrom(a % COLS, Math.floor(a / COLS), b % COLS, Math.floor(b / COLS))
+      if (cellsIn(board, rect).length === 2) return [a, b]
     }
   }
-  throw new Error('洗牌分組失敗')
+  throw new Error('洗牌找不到可框選的組合')
 }
