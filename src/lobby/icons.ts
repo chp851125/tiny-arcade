@@ -3,6 +3,8 @@
  * class a = 主色、w = 白、k = 墨色；線條與外框由 lobby.css 統一。
  */
 const ICONS: Record<string, string> = {
+  jellyten:
+    '<path d="M7 25C7 13 13 8 24 8s17 5 17 17v5c0 8-5 11-17 11S7 38 7 30z" class="a"/><path d="M13 21c1-5 4-7 9-7" style="stroke:#fff;stroke-width:3.5"/><circle cx="18" cy="28" r="2.2" class="k"/><circle cx="30" cy="28" r="2.2" class="k"/><path d="M21 32q3 3 6 0"/>',
   tictactoe:
     '<path d="M18 7v34M30 7v34M7 18h34M7 30h34" fill="none"/><path d="M9 9l7 7M16 9l-7 7" fill="none"/><circle cx="36" cy="36" r="4" class="a"/>',
   'guess-number':
@@ -49,7 +51,6 @@ const ICONS: Record<string, string> = {
     '<rect x="6" y="10" width="20" height="28" rx="3" class="w" transform="rotate(-10 16 24)"/><rect x="22" y="10" width="20" height="28" rx="3" class="a" transform="rotate(10 32 24)"/>',
   'bullet-hell':
     '<path d="M24 28l8 14H16z" class="a"/><circle cx="12" cy="10" r="3.5" class="w"/><circle cx="24" cy="8" r="3.5" class="w"/><circle cx="36" cy="14" r="3.5" class="w"/><circle cx="17" cy="20" r="3.5" class="k"/><circle cx="31" cy="22" r="3.5" class="k"/>',
-  demo: '<rect x="8" y="8" width="32" height="32" rx="3" class="a"/><circle cx="24" cy="24" r="8" class="w"/><circle cx="24" cy="24" r="2.5" class="k"/>',
 }
 
 const FALLBACK = '<circle cx="24" cy="24" r="14" class="a"/>'
