@@ -197,6 +197,11 @@
   font-weight: 700;
 }
 
+/* 暫停：不透明遮罩，完全蓋住盤面 */
+.ui-dialog-overlay.jt-pause {
+  background: var(--paper);
+}
+
 /* 結算 */
 .jt__result {
   display: grid;
