@@ -7,10 +7,29 @@ import { createRandom } from '../../shared/random.ts'
 import { createViewport } from '../../shared/viewport.ts'
 import type { Viewport } from '../../shared/viewport.ts'
 import type { GameContext } from '../types.ts'
-import { MODES, TICK_SECONDS, WARNING_SECONDS } from './config.ts'
+import {
+  HINT_SECONDS,
+  MODES,
+  REMOVE_USES,
+  SHUFFLE_USES,
+  TICK_SECONDS,
+  WARNING_SECONDS,
+} from './config.ts'
 import type { ModeConfig, ModeId } from './config.ts'
-import { TARGET, cellsIn, generate, hasValidMove, rectFrom, remaining, sumOf } from './logic.ts'
-import type { Board } from './logic.ts'
+import {
+  COLS,
+  TARGET,
+  cellsIn,
+  findMove,
+  generate,
+  hasValidMove,
+  indexOf,
+  rectFrom,
+  remaining,
+  reshuffle,
+  sumOf,
+} from './logic.ts'
+import type { Board, Rect } from './logic.ts'
 import { HEIGHT, WIDTH, cellAt, draw } from './renderer.ts'
 
 /** 果凍十消：框選果凍，總和剛好 10 就消除 */
@@ -20,6 +39,8 @@ const bestScores: Partial<Record<ModeId, number>> = {}
 
 /** 結束後先播放結算動畫，再跳出結算視窗（秒） */
 const END_DELAY = 1.4
+
+const STUCK_TEXT = '沒有可以消除的組合了！用右邊的道具解圍吧'
 
 type State = 'menu' | 'playing' | 'ending' | 'over'
 
@@ -56,6 +77,16 @@ export function mount(container: HTMLElement, ctx: GameContext): void {
   let endTitle = ''
   let lastTick = 0
   let drag: { c: number; r: number; endC: number; endR: number } | null = null
+  let hintsLeft = 0
+  let removeLeft = 0
+  let shuffleLeft = 0
+  let hint: { rect: Rect; left: number } | null = null
+  /** 去除道具的選擇狀態 */
+  let picking = false
+  /** 去除道具目前指到的果凍 */
+  let target: number | null = null
+  /** 沒有可消除的組合，只能靠道具 */
+  let stuck = false
   let dialog: DialogHandle | null = null
   let loop: Loop | null = null
 
@@ -85,9 +116,23 @@ export function mount(container: HTMLElement, ctx: GameContext): void {
     onClick: () => finish('遊戲結束'),
   })
   const side = el('div', 'jt__side')
+  const hintButton = Button({ label: '提示', onClick: () => useHint() })
+  const removeButton = Button({ label: '去除', onClick: () => toggleRemove() })
+  const shuffleButton = Button({ label: '洗牌', onClick: () => useShuffle() })
+  const tools = el('div', 'jt__tools')
+  const toolInfo: [HTMLButtonElement, string][] = [
+    [hintButton, '標出一組能消的範圍'],
+    [removeButton, '移除任一顆果凍'],
+    [shuffleButton, '重新分配剩下的數字'],
+  ]
+  toolInfo.forEach(([button, info]) => {
+    const tool = el('div', 'jt__tool')
+    tool.append(button, el('p', 'jt__tool-info', info))
+    tools.append(tool)
+  })
   const sideFoot = el('div', 'jt__side-foot')
   sideFoot.append(pauseButton, finishButton)
-  side.append(sideFoot)
+  side.append(el('h3', 'jt__side-title', '道具'), tools, sideFoot)
   play.append(main, side)
 
   const menu = el('div', 'jt__menu')
@@ -138,13 +183,30 @@ export function mount(container: HTMLElement, ctx: GameContext): void {
     }
   }
 
+  const updateTools = (): void => {
+    const playing = state === 'playing'
+    setText(hintButton, `提示 ×${hintsLeft}`)
+    setText(removeButton, picking ? '取消去除' : `去除 ×${removeLeft}`)
+    setText(shuffleButton, `洗牌 ×${shuffleLeft}`)
+    hintButton.disabled = !playing || hintsLeft === 0 || hint !== null || stuck
+    removeButton.disabled = !playing || removeLeft === 0
+    shuffleButton.disabled = !playing || shuffleLeft === 0 || remaining(board) < 2
+    removeButton.classList.toggle('is-suggested', stuck && !removeButton.disabled)
+    shuffleButton.classList.toggle('is-suggested', stuck && !shuffleButton.disabled)
+  }
+
   const render = (): void => {
     const rect = drag ? rectFrom(drag.c, drag.r, drag.endC, drag.endR) : null
     draw(vp, {
       board,
       selection: rect ? { rect, sum: sumOf(board, cellsIn(board, rect)) } : null,
+      hint: hint?.rect ?? null,
+      target: picking ? target : null,
     })
-    if (state !== 'menu') updateHud()
+    if (state !== 'menu') {
+      updateHud()
+      updateTools()
+    }
   }
 
   // --- 流程 ---
@@ -171,6 +233,12 @@ export function mount(container: HTMLElement, ctx: GameContext): void {
     elapsed = 0
     lastTick = 0
     drag = null
+    hintsLeft = mode.hints
+    removeLeft = REMOVE_USES
+    shuffleLeft = SHUFFLE_USES
+    hint = null
+    picking = false
+    stuck = false
     state = 'playing'
     notice.textContent = ''
     const endless = mode.seconds === null
@@ -189,6 +257,9 @@ export function mount(container: HTMLElement, ctx: GameContext): void {
     closeDialog()
     state = 'ending'
     drag = null
+    hint = null
+    picking = false
+    stuck = false
     endTitle = title
     endTimer = END_DELAY
     notice.textContent = title
@@ -255,8 +326,78 @@ export function mount(container: HTMLElement, ctx: GameContext): void {
 
   /** 盤面改變後檢查是否過關或無路可走 */
   const checkBoard = (): void => {
-    if (remaining(board) === 0) finish('過關！')
-    else if (!hasValidMove(board)) finish('沒有可以消除的組合了')
+    stuck = false
+    notice.textContent = ''
+    // 提示的組合已被破壞就收掉
+    if (hint && sumOf(board, cellsIn(board, hint.rect)) !== TARGET) hint = null
+    if (remaining(board) === 0) {
+      finish('過關！')
+    } else if (!hasValidMove(board)) {
+      if (removeLeft > 0 || (shuffleLeft > 0 && remaining(board) >= 2)) {
+        stuck = true
+        notice.textContent = STUCK_TEXT
+      } else {
+        finish('沒有可以消除的組合了')
+      }
+    }
+  }
+
+  // --- 道具 ---
+  const canUseTool = (): boolean => state === 'playing' && !dialog
+
+  const cancelRemove = (): void => {
+    if (!picking) return
+    picking = false
+    notice.textContent = stuck ? STUCK_TEXT : ''
+  }
+
+  const useHint = (): void => {
+    if (!canUseTool() || hintsLeft === 0 || hint) return
+    const rect = findMove(board, rng)
+    if (!rect) return
+    cancelRemove()
+    // 把框縮到剛好包住果凍
+    const cells = cellsIn(board, rect)
+    const cs = cells.map((i) => i % COLS)
+    const rs = cells.map((i) => Math.floor(i / COLS))
+    hint = {
+      rect: rectFrom(Math.min(...cs), Math.min(...rs), Math.max(...cs), Math.max(...rs)),
+      left: HINT_SECONDS,
+    }
+    hintsLeft -= 1
+    ctx.audio.play('score')
+  }
+
+  const toggleRemove = (): void => {
+    if (!canUseTool()) return
+    if (picking) {
+      cancelRemove()
+    } else if (removeLeft > 0) {
+      picking = true
+      target = null
+      drag = null
+      notice.textContent = '點一顆果凍把它移除（Esc 或再按一次取消）'
+    }
+    ctx.audio.play('click')
+  }
+
+  const removeJelly = (i: number): void => {
+    board[i] = 0
+    removeLeft -= 1
+    picking = false
+    ctx.audio.play('explosion')
+    checkBoard()
+  }
+
+  const useShuffle = (): void => {
+    if (!canUseTool() || shuffleLeft === 0 || remaining(board) < 2) return
+    picking = false
+    drag = null
+    hint = null
+    board = reshuffle(board, rng)
+    shuffleLeft -= 1
+    ctx.audio.play('jump')
+    checkBoard()
   }
 
   // --- 滑鼠框選 ---
@@ -271,12 +412,22 @@ export function mount(container: HTMLElement, ctx: GameContext): void {
     const cell = cellAt(p.x, p.y)
     if (!cell.inside) return
     e.preventDefault()
+    if (picking) {
+      const i = indexOf(cell.c, cell.r)
+      if (board[i]) removeJelly(i)
+      return
+    }
     drag = { c: cell.c, r: cell.r, endC: cell.c, endR: cell.r }
   }
 
   const onPointerMove = (e: PointerEvent): void => {
-    if (!drag) return
     const p = pointAt(e)
+    if (picking) {
+      const hover = cellAt(p.x, p.y)
+      const i = indexOf(hover.c, hover.r)
+      target = hover.inside && board[i] ? i : null
+    }
+    if (!drag) return
     // 滑鼠離開棋盤視為取消
     if (!p.onBoard) {
       drag = null
@@ -312,6 +463,7 @@ export function mount(container: HTMLElement, ctx: GameContext): void {
   const onKeyDown = (e: KeyboardEvent): void => {
     if (e.code !== 'Escape' || e.repeat || state !== 'playing') return
     if (dialog) resume()
+    else if (picking) cancelRemove()
     else pause()
   }
   const onVisibility = (): void => {
@@ -329,6 +481,7 @@ export function mount(container: HTMLElement, ctx: GameContext): void {
   const update = (dt: number): void => {
     if (state === 'playing') {
       elapsed += dt
+      if (hint && (hint.left -= dt) <= 0) hint = null
       if (mode.seconds !== null) {
         const left = mode.seconds - elapsed
         const second = Math.ceil(left)

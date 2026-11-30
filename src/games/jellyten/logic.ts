@@ -218,3 +218,62 @@ export function findMove(board: Board, rng?: Random): Rect | null {
 export function hasValidMove(board: Board): boolean {
   return findMove(board) !== null
 }
+
+// --- 洗牌 ---
+
+/**
+ * 重新分配剩餘果凍的數字（位置不變），結果保證可以依某個順序全部消除。
+ * 作法：在盤面副本上反覆圈出一個矩形（內含 2 顆以上剩餘果凍）當成一組並移除，
+ * 每組分配總和為 10 的數字。只要剩 2 顆以上就一定圈得到，且不讓最後落單 1 顆。
+ * 剩不到 2 顆時無解，原樣回傳。
+ */
+export function reshuffle(board: Board, rng: Random): Board {
+  if (remaining(board) < 2) return [...board]
+  const work = [...board]
+  const result = new Array<number>(board.length).fill(0)
+  const pick = createNumberPicker(rng)
+  for (let left = remaining(work); left > 0; left = remaining(work)) {
+    const cells = pickGroup(work, left, rng)
+    pick(cells.length).forEach((value, k) => {
+      result[cells[k] as number] = value
+    })
+    cells.forEach((i) => (work[i] = 0))
+  }
+  return result
+}
+
+/** 挑一組可以被單一矩形框住的剩餘果凍；優先 2~5 顆、範圍小者 */
+function pickGroup(work: Board, left: number, rng: Random): number[] {
+  const count = prefixSum(work.map((v) => (v ? 1 : 0)))
+  const sizes = [...rng.shuffle([2, 2, 3, 3, 4, 5]), 2, 3, 4, 5, 6, 7, 8, 9]
+  const anchors = rng.shuffle(work.flatMap((v, i) => (v ? [i] : [])))
+  for (const anchor of anchors) {
+    const ac = anchor % COLS
+    const ar = Math.floor(anchor / COLS)
+    for (const size of sizes) {
+      // 剩 1 顆時湊不出 10
+      if (size > left || left - size === 1) continue
+      let best: Rect[] = []
+      let bestArea = Infinity
+      for (let r1 = 0; r1 <= ar; r1++) {
+        for (let r2 = ar; r2 < ROWS; r2++) {
+          for (let c1 = 0; c1 <= ac; c1++) {
+            for (let c2 = ac; c2 < COLS; c2++) {
+              const rect = { c1, r1, c2, r2 }
+              if (count(rect) !== size) continue
+              const area = (c2 - c1 + 1) * (r2 - r1 + 1)
+              if (area < bestArea) {
+                bestArea = area
+                best = [rect]
+              } else if (area === bestArea) {
+                best.push(rect)
+              }
+            }
+          }
+        }
+      }
+      if (best.length > 0) return cellsIn(work, rng.pick(best))
+    }
+  }
+  throw new Error('洗牌分組失敗')
+}

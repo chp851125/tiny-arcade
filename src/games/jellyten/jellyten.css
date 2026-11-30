@@ -106,6 +106,36 @@
   min-height: 0;
 }
 
+.jt__side-title {
+  text-align: center;
+}
+
+.jt__tools {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.jt__tool {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.jt__tool-info {
+  font-size: var(--fs-sm);
+  color: var(--muted);
+  text-align: center;
+}
+
+.jt__tool .ui-button.is-suggested {
+  animation: jt-nudge 0.7s ease-in-out infinite alternate;
+}
+
+@keyframes jt-nudge {
+  to {
+    scale: 1.07;
+  }
+}
+
 .jt__side-foot {
   display: grid;
   gap: var(--space-3);

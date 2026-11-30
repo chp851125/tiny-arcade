@@ -10,6 +10,10 @@ export const HEIGHT = ROWS * CELL + PAD * 2
 export interface Scene {
   board: Board
   selection: { rect: Rect; sum: number } | null
+  /** 提示高亮的範圍 */
+  hint: Rect | null
+  /** 去除道具：滑鼠指到的果凍 */
+  target: number | null
 }
 
 /** 邏輯座標落在哪一格；超出格線時夾到最近的格子 */
@@ -42,6 +46,19 @@ export function draw(vp: Viewport, scene: Scene): void {
       g.fillStyle = '#ffffff'
       g.fillText(String(value), x + CELL / 2, y + CELL / 2)
     }
+  }
+  if (scene.hint) {
+    const { c1, r1, c2, r2 } = scene.hint
+    g.lineWidth = 7
+    g.strokeStyle = '#e0a100'
+    g.strokeRect(PAD + c1 * CELL, PAD + r1 * CELL, (c2 - c1 + 1) * CELL, (r2 - r1 + 1) * CELL)
+  }
+  if (scene.target !== null) {
+    g.lineWidth = 6
+    g.strokeStyle = '#d62f2f'
+    const x = PAD + (scene.target % COLS) * CELL
+    const y = PAD + Math.floor(scene.target / COLS) * CELL
+    g.strokeRect(x, y, CELL, CELL)
   }
   if (scene.selection) {
     const { rect, sum } = scene.selection
