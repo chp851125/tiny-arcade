@@ -179,12 +179,13 @@
   display: grid;
   justify-items: center;
   gap: var(--space-2);
-  min-width: 11rem;
+  width: 12rem;
+  text-align: center;
   padding: var(--space-5) var(--space-4);
 }
 
 .jt__mode:hover {
-  background: var(--accent-soft);
+  background: color-mix(in srgb, var(--accent) 30%, var(--paper));
 }
 
 .jt__mode-name {
@@ -228,7 +229,7 @@
 }
 
 .jt__best div.is-current {
-  background: var(--accent-soft);
+  background: color-mix(in srgb, var(--accent) 30%, var(--paper));
 }
 
 .jt__best dt {

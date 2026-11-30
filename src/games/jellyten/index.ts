@@ -30,15 +30,17 @@ import {
   sumOf,
 } from './logic.ts'
 import type { Board, Rect } from './logic.ts'
-import { HEIGHT, WIDTH, cellAt, draw } from './renderer.ts'
+import { HEIGHT, WIDTH, cellAt, createRenderer } from './renderer.ts'
+import type { Renderer } from './renderer.ts'
 
 /** 果凍十消：框選果凍，總和剛好 10 就消除 */
 
 /** 各模式最高分：只存在模組記憶體，重新整理就歸零 */
 const bestScores: Partial<Record<ModeId, number>> = {}
 
-/** 結束後先播放結算動畫，再跳出結算視窗（秒） */
+/** 結束後先播放結算動畫，再跳出結算視窗（秒）；全清時讓彩帶多飄一會 */
 const END_DELAY = 1.4
+const CLEAR_DELAY = 2.4
 
 const STUCK_TEXT = '沒有可以消除的組合了！用右邊的道具解圍吧'
 
@@ -77,6 +79,9 @@ export function mount(container: HTMLElement, ctx: GameContext): void {
   let endTitle = ''
   let lastTick = 0
   let drag: { c: number; r: number; endC: number; endR: number } | null = null
+  /** 滑鼠目前的邏輯座標，總和泡泡跟著它 */
+  let cursor = { x: 0, y: 0 }
+  let renderer: Renderer | null = null
   let hintsLeft = 0
   let removeLeft = 0
   let shuffleLeft = 0
@@ -158,10 +163,12 @@ export function mount(container: HTMLElement, ctx: GameContext): void {
   root.append(play, menu)
   container.append(root)
 
+  // createViewport 建立時就會呼叫 onResize，這時 render 還沒定義
+  let redraw: (() => void) | null = null
   const vp: Viewport = createViewport(boardEl, {
     width: WIDTH,
     height: HEIGHT,
-    onResize: () => render(),
+    onResize: () => redraw?.(),
   })
 
   // --- 畫面更新 ---
@@ -196,10 +203,12 @@ export function mount(container: HTMLElement, ctx: GameContext): void {
   }
 
   const render = (): void => {
+    if (!renderer) return
     const rect = drag ? rectFrom(drag.c, drag.r, drag.endC, drag.endR) : null
-    draw(vp, {
+    vp.canvas.style.cursor = picking ? 'pointer' : 'crosshair'
+    renderer.draw({
       board,
-      selection: rect ? { rect, sum: sumOf(board, cellsIn(board, rect)) } : null,
+      selection: rect ? { rect, sum: sumOf(board, cellsIn(board, rect)), cursor } : null,
       hint: hint?.rect ?? null,
       target: picking ? target : null,
     })
@@ -213,6 +222,14 @@ export function mount(container: HTMLElement, ctx: GameContext): void {
   const closeDialog = (): void => {
     dialog?.close()
     dialog = null
+  }
+
+  /** 對話框掛在 body 上，要自己帶入本遊戲的主色 */
+  const openDialog = (): void => {
+    if (!dialog) return
+    const accent = getComputedStyle(container).getPropertyValue('--accent')
+    dialog.element.style.setProperty('--accent', accent)
+    dialog.open()
   }
 
   const showMenu = (): void => {
@@ -248,6 +265,7 @@ export function mount(container: HTMLElement, ctx: GameContext): void {
     pauseButton.disabled = false
     menu.hidden = true
     play.classList.remove('is-hidden')
+    renderer?.reset()
     ctx.audio.play('click')
     loop?.resume()
   }
@@ -261,11 +279,14 @@ export function mount(container: HTMLElement, ctx: GameContext): void {
     picking = false
     stuck = false
     endTitle = title
-    endTimer = END_DELAY
+    const allClear = remaining(board) === 0
+    endTimer = allClear ? CLEAR_DELAY : END_DELAY
+    // 橫幅用短標題，完整原因寫在上方訊息列
+    renderer?.celebrate(allClear || title.length <= 5 ? title : '遊戲結束', allClear)
     notice.textContent = title
     pauseButton.disabled = true
     finishButton.hidden = true
-    ctx.audio.play(remaining(board) === 0 ? 'success' : 'fail')
+    ctx.audio.play(allClear ? 'success' : 'fail')
     loop?.resume()
   }
 
@@ -298,7 +319,7 @@ export function mount(container: HTMLElement, ctx: GameContext): void {
         Button({ label: '再來一次', onClick: () => start(mode) }),
       ],
     })
-    dialog.open()
+    openDialog()
   }
 
   const resume = (): void => {
@@ -321,7 +342,7 @@ export function mount(container: HTMLElement, ctx: GameContext): void {
         Button({ label: '繼續', onClick: resume }),
       ],
     })
-    dialog.open()
+    openDialog()
   }
 
   /** 盤面改變後檢查是否過關或無路可走 */
@@ -343,7 +364,7 @@ export function mount(container: HTMLElement, ctx: GameContext): void {
   }
 
   // --- 道具 ---
-  const canUseTool = (): boolean => state === 'playing' && !dialog
+  const canUseTool = (): boolean => state === 'playing' && !dialog && !renderer?.shuffling
 
   const cancelRemove = (): void => {
     if (!picking) return
@@ -382,10 +403,11 @@ export function mount(container: HTMLElement, ctx: GameContext): void {
   }
 
   const removeJelly = (i: number): void => {
+    renderer?.pop(board, [i], false)
     board[i] = 0
     removeLeft -= 1
     picking = false
-    ctx.audio.play('explosion')
+    ctx.audio.play('pop')
     checkBoard()
   }
 
@@ -394,7 +416,9 @@ export function mount(container: HTMLElement, ctx: GameContext): void {
     picking = false
     drag = null
     hint = null
-    board = reshuffle(board, rng)
+    const previous = board
+    board = reshuffle(previous, rng)
+    renderer?.shuffle(previous)
     shuffleLeft -= 1
     ctx.audio.play('jump')
     checkBoard()
@@ -407,8 +431,9 @@ export function mount(container: HTMLElement, ctx: GameContext): void {
   }
 
   const onPointerDown = (e: PointerEvent): void => {
-    if (e.button !== 0 || state !== 'playing' || dialog) return
+    if (e.button !== 0 || !canUseTool()) return
     const p = pointAt(e)
+    cursor = p
     const cell = cellAt(p.x, p.y)
     if (!cell.inside) return
     e.preventDefault()
@@ -422,6 +447,7 @@ export function mount(container: HTMLElement, ctx: GameContext): void {
 
   const onPointerMove = (e: PointerEvent): void => {
     const p = pointAt(e)
+    cursor = p
     if (picking) {
       const hover = cellAt(p.x, p.y)
       const i = indexOf(hover.c, hover.r)
@@ -447,12 +473,14 @@ export function mount(container: HTMLElement, ctx: GameContext): void {
     const cells = cellsIn(board, rect)
     if (cells.length === 0) return
     if (sumOf(board, cells) !== TARGET) {
+      renderer?.reject(rect)
       ctx.audio.play('click')
       return
     }
+    renderer?.pop(board, cells, true)
     cells.forEach((i) => (board[i] = 0))
     score += cells.length
-    ctx.audio.play('score')
+    ctx.audio.play('pop')
     checkBoard()
   }
 
@@ -479,6 +507,7 @@ export function mount(container: HTMLElement, ctx: GameContext): void {
   document.addEventListener('visibilitychange', onVisibility)
 
   const update = (dt: number): void => {
+    renderer?.update(dt)
     if (state === 'playing') {
       elapsed += dt
       if (hint && (hint.left -= dt) <= 0) hint = null
@@ -490,7 +519,7 @@ export function mount(container: HTMLElement, ctx: GameContext): void {
           finish('時間到')
         } else if (second <= TICK_SECONDS && second !== lastTick) {
           lastTick = second
-          ctx.audio.play('click')
+          ctx.audio.play('tick')
         }
       }
     } else if (state === 'ending') {
@@ -499,6 +528,8 @@ export function mount(container: HTMLElement, ctx: GameContext): void {
     }
   }
 
+  renderer = createRenderer(vp, () => render())
+  redraw = render
   play.classList.add('is-hidden')
   loop = createLoop({ update, render })
   loop.start()
@@ -514,6 +545,8 @@ export function mount(container: HTMLElement, ctx: GameContext): void {
     window.removeEventListener('keydown', onKeyDown)
     window.removeEventListener('blur', pause)
     document.removeEventListener('visibilitychange', onVisibility)
+    renderer?.destroy()
+    renderer = null
     vp.destroy()
     root.remove()
   }
