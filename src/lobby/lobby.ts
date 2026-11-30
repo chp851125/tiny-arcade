@@ -47,7 +47,6 @@ function createGameCard(meta: GameMeta, index: number): HTMLElement {
   const tags = document.createElement('div')
   tags.className = 'lobby-card__tags'
   tags.append(Tag(CATEGORY_LABELS[meta.category]))
-  if (meta.id === 'demo') tags.append(Tag('範例'))
 
   const controls = document.createElement('p')
   controls.className = 'lobby-card__controls'
@@ -107,7 +106,11 @@ export function mountLobby(container: HTMLElement): () => void {
 
   const renderGrid = (): void => {
     const list = currentFilter === 'all' ? games : games.filter((g) => g.category === currentFilter)
-    grid.replaceChildren(...list.map((meta, i) => createGameCard(meta, i)))
+    // 可玩的排在尚未開發的前面；sort 是穩定排序，同組維持 registry 順序
+    const sorted = [...list].sort(
+      (a, b) => Number(a.status !== 'ready') - Number(b.status !== 'ready'),
+    )
+    grid.replaceChildren(...sorted.map((meta, i) => createGameCard(meta, i)))
     tabButtons.forEach((button, filter) => {
       const selected = filter === currentFilter
       button.classList.toggle('is-active', selected)

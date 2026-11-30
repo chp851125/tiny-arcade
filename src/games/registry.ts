@@ -21,6 +21,7 @@ function game(
 /** 所有遊戲的資料；新增遊戲 = 在這裡加一筆，並在 loaders 接上 */
 export const games: readonly GameMeta[] = [
   // 益智（藍綠）
+  game('jellyten', '果凍十消', 'puzzle', 2, '滑鼠拖曳框選，總和為 10 即可消除', 156),
   game('tictactoe', '井字棋', 'puzzle', 1, '滑鼠點擊，Esc 暫停', 210),
   game('guess-number', '猜數字 1A2B', 'puzzle', 2, '鍵盤輸入數字，Esc 暫停', 204),
   game('memory-match', '記憶翻牌', 'puzzle', 2, '滑鼠點擊，Esc 暫停', 198),
@@ -48,16 +49,6 @@ export const games: readonly GameMeta[] = [
   game('roguelike', 'Roguelike 地牢', 'adventure', 5, '方向鍵移動攻擊、數字鍵用道具', 270),
   game('card-battle', '卡牌戰鬥', 'adventure', 4, '滑鼠點牌出牌、數字鍵快捷', 200),
   game('bullet-hell', '彈幕射擊', 'adventure', 5, '方向鍵移動、Shift 慢速、Space 炸彈', 186),
-  // 範例遊戲，只用來驗證框架
-  {
-    id: 'demo',
-    name: '點方塊',
-    category: 'reflex',
-    difficulty: 1,
-    controls: '滑鼠點擊方塊，Esc 暫停',
-    accent: accentFromHue(40),
-    status: 'ready',
-  },
 ]
 
 export function getGameMeta(id: string): GameMeta | undefined {
@@ -66,7 +57,7 @@ export function getGameMeta(id: string): GameMeta | undefined {
 
 /** 各遊戲的動態載入；每款遊戲會分開打包 */
 const loaders: Record<string, () => Promise<GameModule>> = {
-  demo: () => import('./demo/index.ts'),
+  jellyten: () => import('./jellyten/index.ts'),
   tictactoe: () => import('./tictactoe/index.ts'),
   'guess-number': () => import('./guess-number/index.ts'),
   'memory-match': () => import('./memory-match/index.ts'),

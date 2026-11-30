@@ -1,0 +1,248 @@
+.jt {
+  position: absolute;
+  inset: 0;
+}
+
+.jt__play {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(10rem, 14vw, 14rem);
+  gap: var(--space-4);
+  /* 留給硬邊陰影的空間 */
+  padding: 0 var(--shadow-offset) var(--shadow-offset) 0;
+}
+
+.jt__play.is-hidden {
+  visibility: hidden;
+}
+
+.jt__main {
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr);
+  gap: var(--space-2);
+  min-width: 0;
+  min-height: 0;
+}
+
+.jt__top {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.jt__stat {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-4);
+  white-space: nowrap;
+}
+
+.jt__stat-label {
+  font-size: var(--fs-sm);
+  font-weight: 700;
+}
+
+.jt__stat-value {
+  min-width: 2.5em;
+  font-family: var(--font-display);
+  font-size: var(--fs-lg);
+  line-height: 1.2;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 倒數條 */
+.jt__bar {
+  flex: 1;
+  height: 1.5rem;
+  border: var(--border);
+  border-radius: var(--radius);
+  background: var(--white);
+  overflow: hidden;
+}
+
+.jt__bar.is-off {
+  visibility: hidden;
+}
+
+.jt__bar-fill {
+  width: 100%;
+  height: 100%;
+  background: var(--accent);
+  transform-origin: left;
+}
+
+.jt__bar.is-warning .jt__bar-fill {
+  background: #ffb53a;
+}
+
+.jt__bar.is-danger .jt__bar-fill {
+  background: #ff5a4f;
+  animation: jt-blink 0.5s steps(2, jump-none) infinite;
+}
+
+.jt__notice {
+  min-height: 1.5em;
+  font-family: var(--font-display);
+  text-align: center;
+}
+
+.jt__board {
+  position: relative;
+  min-height: 0;
+}
+
+.jt__board canvas {
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.jt__side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-height: 0;
+}
+
+.jt__side-title {
+  text-align: center;
+}
+
+.jt__tools {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.jt__tool {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.jt__tool-info {
+  font-size: var(--fs-sm);
+  color: var(--muted);
+  text-align: center;
+}
+
+.jt__tool .ui-button.is-suggested {
+  animation: jt-nudge 0.7s ease-in-out infinite alternate;
+}
+
+@keyframes jt-nudge {
+  to {
+    scale: 1.07;
+  }
+}
+
+.jt__side-foot {
+  display: grid;
+  gap: var(--space-3);
+  margin-top: auto;
+}
+
+.jt__side [hidden] {
+  display: none;
+}
+
+/* 模式選擇 */
+.jt__menu {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: safe center;
+  justify-content: safe center;
+  gap: var(--space-4);
+  padding: var(--space-3);
+  overflow: auto;
+}
+
+.jt__menu[hidden] {
+  display: none;
+}
+
+.jt__menu-help {
+  font-weight: 700;
+  text-align: center;
+}
+
+.jt__modes {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-4);
+}
+
+.ui-card.jt__mode {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-2);
+  width: 12rem;
+  text-align: center;
+  padding: var(--space-5) var(--space-4);
+}
+
+.jt__mode:hover {
+  background: color-mix(in srgb, var(--accent) 30%, var(--paper));
+}
+
+.jt__mode-name {
+  font-family: var(--font-display);
+  font-size: var(--fs-xl);
+}
+
+.jt__mode-info {
+  font-weight: 700;
+}
+
+/* 結算 */
+.jt__result {
+  display: grid;
+  gap: var(--space-1);
+  text-align: center;
+}
+
+.jt__result-score {
+  font-family: var(--font-display);
+  font-size: var(--fs-xl);
+}
+
+.jt__best-title {
+  margin-top: var(--space-3);
+  font-weight: 700;
+}
+
+.jt__best {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.jt__best div {
+  padding: var(--space-1);
+  border: var(--border);
+  border-radius: var(--radius);
+  background: var(--white);
+}
+
+.jt__best div.is-current {
+  background: color-mix(in srgb, var(--accent) 30%, var(--paper));
+}
+
+.jt__best dt {
+  font-size: var(--fs-sm);
+}
+
+.jt__best dd {
+  margin: 0;
+  font-family: var(--font-display);
+}
+
+@keyframes jt-blink {
+  to {
+    opacity: 0.45;
+  }
+}

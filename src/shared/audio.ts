@@ -1,4 +1,5 @@
-export type SoundName = 'click' | 'score' | 'success' | 'fail' | 'explosion' | 'jump'
+export type SoundName =
+  'click' | 'score' | 'success' | 'fail' | 'explosion' | 'jump' | 'pop' | 'tick'
 
 /** 全站音量，保守設定 */
 const MASTER_VOLUME = 0.25
@@ -130,6 +131,14 @@ export function playSound(name: SoundName): void {
     case 'explosion':
       noise(ctx, 0.5, 0.9)
       tone(ctx, { type: 'sine', from: 140, to: 40, start: 0, duration: 0.4, volume: 0.8 })
+      break
+    case 'pop':
+      // 果凍啵一聲
+      tone(ctx, { type: 'sine', from: 320, to: 880, start: 0, duration: 0.09, volume: 0.6 })
+      tone(ctx, { type: 'sine', from: 660, to: 1320, start: 0.05, duration: 0.1, volume: 0.35 })
+      break
+    case 'tick':
+      tone(ctx, { type: 'sine', from: 1200, to: 900, start: 0, duration: 0.05, volume: 0.35 })
       break
     case 'jump':
       tone(ctx, { type: 'square', from: 300, to: 700, start: 0, duration: 0.12, volume: 0.4 })
