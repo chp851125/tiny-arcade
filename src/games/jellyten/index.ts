@@ -342,6 +342,8 @@ export function mount(container: HTMLElement, ctx: GameContext): void {
         Button({ label: '繼續', onClick: resume }),
       ],
     })
+    // 暫停時整個畫面蓋住，不能趁機看盤面
+    dialog.element.classList.add('jt-pause')
     openDialog()
   }
 
