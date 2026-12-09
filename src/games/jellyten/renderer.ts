@@ -163,6 +163,14 @@ export function createRenderer(vp: Viewport, onReady: () => void): Renderer {
   }
   reset()
 
+  // 畫布內容被瀏覽器回收後，快取的果凍與背景也都變成空白，要全部重畫
+  const onRestored = (): void => {
+    sprites.invalidate()
+    background.width = 0
+    onReady()
+  }
+  vp.canvas.addEventListener('contextrestored', onRestored)
+
   const drawBackground = (g: CanvasRenderingContext2D): void => {
     const { width, height } = vp.canvas
     if (background.width !== width || background.height !== height) {
@@ -431,6 +439,7 @@ export function createRenderer(vp: Viewport, onReady: () => void): Renderer {
       if (allClear) effects.confetti(WIDTH)
     },
     destroy() {
+      vp.canvas.removeEventListener('contextrestored', onRestored)
       sprites.destroy()
       effects.clear()
       background.width = 0

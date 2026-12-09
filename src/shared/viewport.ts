@@ -63,6 +63,8 @@ export function createViewport(container: HTMLElement, options: ViewportOptions)
   observer.observe(container)
   // devicePixelRatio 改變（縮放視窗、換螢幕）時也要重算
   window.addEventListener('resize', resize)
+  // 瀏覽器回收 GPU 記憶體時畫布會被清空並重設 transform，恢復後要重新套用縮放並重畫
+  canvas.addEventListener('contextrestored', resize)
   resize()
 
   return {
@@ -86,6 +88,7 @@ export function createViewport(container: HTMLElement, options: ViewportOptions)
     destroy: () => {
       observer.disconnect()
       window.removeEventListener('resize', resize)
+      canvas.removeEventListener('contextrestored', resize)
       canvas.remove()
       container.style.position = prevPosition
     },

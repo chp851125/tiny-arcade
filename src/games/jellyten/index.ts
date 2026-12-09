@@ -507,6 +507,8 @@ export function mount(container: HTMLElement, ctx: GameContext): void {
   window.addEventListener('keydown', onKeyDown)
   window.addEventListener('blur', pause)
   document.addEventListener('visibilitychange', onVisibility)
+  // 畫布暫時失效（畫面變白）時先暫停，免得看不到盤面還在扣時間
+  vp.canvas.addEventListener('contextlost', pause)
 
   const update = (dt: number): void => {
     renderer?.update(dt)
@@ -547,6 +549,7 @@ export function mount(container: HTMLElement, ctx: GameContext): void {
     window.removeEventListener('keydown', onKeyDown)
     window.removeEventListener('blur', pause)
     document.removeEventListener('visibilitychange', onVisibility)
+    vp.canvas.removeEventListener('contextlost', pause)
     renderer?.destroy()
     renderer = null
     vp.destroy()

@@ -47,6 +47,8 @@ function jellySvg({ light, base, deep }: Shade): string {
 export interface SpriteCache {
   /** 取得一顆果凍的 sprite；pixels 是目前一格在畫布上的實際像素寬 */
   get: (digit: number, shadeIndex: number, pixels: number) => HTMLCanvasElement
+  /** 丟掉所有快取（畫布內容被瀏覽器清掉時使用） */
+  invalidate: () => void
   destroy: () => void
 }
 
@@ -116,6 +118,9 @@ export function createSpriteCache(onReady: () => void): SpriteCache {
         cache.set(key, sprite)
       }
       return sprite
+    },
+    invalidate() {
+      cache.clear()
     },
     destroy() {
       alive = false
