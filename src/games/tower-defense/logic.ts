@@ -128,10 +128,10 @@ interface EnemySpec {
 }
 
 export const ENEMIES: Record<EnemyType, EnemySpec> = {
-  grunt: { name: '小怪', hp: 34, speed: 62, reward: 6, leak: 1, color: '#ff6b5e', r: 11 },
-  fast: { name: '快跑者', hp: 22, speed: 115, reward: 7, leak: 1, color: '#ffc933', r: 9 },
-  tank: { name: '裝甲怪', hp: 150, speed: 42, reward: 15, leak: 2, color: '#2fb67c', r: 14 },
-  boss: { name: '首領', hp: 700, speed: 36, reward: 90, leak: 5, color: '#b36bff', r: 19 },
+  grunt: { name: '小怪', hp: 34, speed: 62, reward: 4, leak: 1, color: '#ff6b5e', r: 11 },
+  fast: { name: '快跑者', hp: 22, speed: 115, reward: 5, leak: 1, color: '#ffc933', r: 9 },
+  tank: { name: '裝甲怪', hp: 150, speed: 42, reward: 10, leak: 2, color: '#2fb67c', r: 14 },
+  boss: { name: '首領', hp: 700, speed: 36, reward: 60, leak: 5, color: '#b36bff', r: 19 },
 }
 
 export interface Tower {
@@ -285,14 +285,14 @@ export function statsOf(t: Tower): { range: number; interval: number; damage: nu
   const spec = TOWERS[t.type]
   const lv = t.level - 1
   return {
-    range: spec.range * (1 + 0.08 * lv),
-    interval: spec.interval * (1 - 0.1 * lv),
-    damage: spec.damage * (1 + 0.45 * lv),
+    range: spec.range * (1 + 0.12 * lv),
+    interval: spec.interval * (1 - 0.12 * lv),
+    damage: spec.damage * (1 + lv),
   }
 }
 
 export const upgradeCost = (t: Tower): number =>
-  t.level >= MAX_LEVEL ? 0 : Math.round(TOWERS[t.type].cost * (t.level === 1 ? 0.7 : 1))
+  t.level >= MAX_LEVEL ? 0 : Math.round(TOWERS[t.type].cost * (t.level === 1 ? 1 : 1.5))
 export const sellValue = (t: Tower): number => Math.floor(t.spent * 0.7)
 
 export function canPlace(s: State, type: TowerType, col: number, row: number): boolean {
@@ -563,7 +563,7 @@ export function update(s: State, dt: number): TdEvent[] {
   // 這一波打完
   if (s.waveActive && s.spawning.length === 0 && s.enemies.length === 0) {
     s.waveActive = false
-    s.gold += 25 + s.wave * 3 + (s.leaked ? 0 : 20)
+    s.gold += 20 + s.wave * 2 + (s.leaked ? 0 : 15)
     events.push('wave-clear')
     if (s.wave >= FINAL_WAVE) {
       s.won = true

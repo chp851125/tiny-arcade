@@ -117,7 +117,7 @@ export function mount(_container: HTMLElement, ctx: GameContext): void {
       title: '塔防',
       content: [
         `擋住 ${FINAL_WAVE} 波敵人，不要讓牠們走到終點（共 ${START_LIVES} 條命）。`,
-        '點下方的塔再點空地蓋塔，點已蓋的塔可升級或出售。數字鍵 1~4 快速選塔，Esc 取消／暫停。',
+        '點下方的塔再點空地蓋塔，點已蓋的塔可升級或出售（升級比多蓋新塔更划算）。數字鍵 1~4 快速選塔，Esc 取消／暫停。',
         '選一張地圖開始：',
       ],
       actions: [
